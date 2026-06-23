@@ -2,7 +2,7 @@
 
 > End-to-end ELT pipeline for a multi-channel retail business — Airflow-orchestrated, dbt-transformed, Snowflake-warehoused, with automated data quality testing and CI/CD.
 
-**Status:** 🚧 In active development
+**Status:** ✅ Complete and running
 
 ## Business Problem
 
@@ -80,9 +80,20 @@ retail-elt-platform/
 - Python 3.8+
 - dbt Core (`pip install dbt-snowflake`)
 
+## Live Results
+
+| Layer | What's running |
+|---|---|
+| Snowflake RAW | 200 web + 150 marketplace + 100 POS records loaded |
+| Snowflake STAGING | 3 views (stg_web_sales, stg_marketplace_sales, stg_pos_transactions) |
+| Snowflake MARTS | 6 tables — fct_orders (450), fct_order_items (450), dim_customers (418), dim_products (24), dim_channels (3), dim_date (3,653) |
+| dbt tests | 43/43 passing |
+| Unit tests | 22/22 passing |
+| Airflow | DAG `retail_elt_pipeline` running on Docker Compose, scheduled daily @ 06:00 UTC |
+
 ## Getting Started
 
-See `docs/runbook.md` for full setup instructions.
+See [`docs/runbook.md`](docs/runbook.md) for full step-by-step setup instructions.
 
 ## Security Notes
 
