@@ -1,0 +1,34 @@
+name: 'retail_elt'
+version: '1.0.0'
+config-version: 2
+
+profile: 'retail_elt'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  retail_elt:
+    # Staging: views only — lightweight, just rename + cast
+    staging:
+      +materialized: view
+      +schema: STAGING
+
+    # Intermediate: views — cross-source unification logic
+    intermediate:
+      +materialized: view
+      +schema: STAGING
+
+    # Marts: tables — persisted, analyst-facing, BI connects here
+    marts:
+      +materialized: table
+      +schema: MARTS

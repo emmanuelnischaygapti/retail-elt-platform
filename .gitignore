@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# dbt — CRITICAL: profiles.yml contains Snowflake credentials, never commit it
+dbt/profiles.yml
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+
+# Airflow
+airflow/logs/
+airflow/plugins/__pycache__/
+
+# Environment / secrets — never commit these
+# .env is used by docker-compose to inject Snowflake credentials into containers
+.env
+.env.*
+*.env
+
+# Generated source data (created locally at runtime, not part of the repo)
+# Keep the data/ directory itself (via .gitkeep) but ignore generated files
+data/*.csv
+data/*.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# Local tool state (never commit)
+.claude/
+dbt/.user.yml
+
+# Logs
+*.log

@@ -1,0 +1,71 @@
+# .github/workflows/dbt_ci.yml
+#
+# CI pipeline: runs on every push to main and every pull request.
+# Validates that dbt models compile correctly and all tests pass.
+#
+# Credentials are stored as GitHub Secrets (never in this file):
+#   Settings → Secrets and variables → Actions → New repository secret
+#   Required secrets:
+#     SNOWFLAKE_ACCOUNT
+#     SNOWFLAKE_USER
+#     SNOWFLAKE_PASSWORD
+#     SNOWFLAKE_WAREHOUSE
+#     SNOWFLAKE_ROLE
+
+name: dbt CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  dbt-check:
+    name: dbt compile + test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dbt-snowflake
+        run: pip install dbt-snowflake
+
+      - name: Create dbt profiles.yml from secrets
+        # We write the profiles.yml at CI runtime using GitHub Secrets.
+        # This file is never committed to the repo.
+        run: |
+          mkdir -p ~/.dbt
+          cat > ~/.dbt/profiles.yml << EOF
+          retail_elt:
+            target: ci
+            outputs:
+              ci:
+                type: snowflake
+                account: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+                user: ${{ secrets.SNOWFLAKE_USER }}
+                password: ${{ secrets.SNOWFLAKE_PASSWORD }}
+                role: ${{ secrets.SNOWFLAKE_ROLE }}
+                database: RETAIL_DB
+                warehouse: ${{ secrets.SNOWFLAKE_WAREHOUSE }}
+                schema: RAW
+                threads: 4
+          EOF
+
+      - name: dbt deps (install packages)
+        working-directory: ./dbt
+        run: dbt deps
+
+      - name: dbt compile (validate SQL syntax)
+        working-directory: ./dbt
+        run: dbt compile
+
+      - name: dbt test (run all data quality tests)
+        working-directory: ./dbt
+        run: dbt test

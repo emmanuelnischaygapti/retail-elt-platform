@@ -1,0 +1,26 @@
+# profiles.yml.example
+#
+# THIS FILE IS SAFE TO COMMIT — it contains no real credentials.
+# It is a template showing the required structure.
+#
+# To use:
+#   1. Copy this file: cp profiles.yml.example profiles.yml
+#   2. Fill in your real Snowflake credentials in profiles.yml
+#   3. profiles.yml is gitignored — it will never be committed
+#
+# NEVER commit profiles.yml — it contains your Snowflake password.
+
+retail_elt:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: YOUR_SNOWFLAKE_ACCOUNT      # e.g. xy12345.eu-west-1
+      user: YOUR_SNOWFLAKE_USER
+      password: YOUR_SNOWFLAKE_PASSWORD
+      role: YOUR_ROLE                      # e.g. SYSADMIN or TRANSFORMER
+      database: RETAIL_DB
+      warehouse: YOUR_WAREHOUSE            # e.g. COMPUTE_WH
+      schema: RAW                          # default schema (overridden per model layer)
+      threads: 4
+      client_session_keep_alive: false

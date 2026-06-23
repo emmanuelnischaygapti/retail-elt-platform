@@ -1,0 +1,70 @@
+version: 2
+
+sources:
+  - name: raw
+    database: RETAIL_DB
+    schema: RAW
+    tables:
+      - name: raw_web_sales
+      - name: raw_marketplace_sales
+      - name: raw_pos_transactions
+
+models:
+  - name: stg_web_sales
+    description: "Cleaned and typed web channel orders. One row per order line."
+    columns:
+      - name: order_id
+        description: "Unique identifier for the web order"
+        tests:
+          - unique
+          - not_null
+      - name: customer_email
+        tests:
+          - not_null
+      - name: product_id
+        tests:
+          - not_null
+      - name: ordered_at
+        tests:
+          - not_null
+      - name: channel
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['web']
+
+  - name: stg_marketplace_sales
+    description: "Cleaned and typed marketplace channel orders."
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+      - name: product_id
+        tests:
+          - not_null
+      - name: ordered_at
+        tests:
+          - not_null
+      - name: channel
+        tests:
+          - accepted_values:
+              values: ['marketplace']
+
+  - name: stg_pos_transactions
+    description: "Cleaned and typed POS in-store transactions."
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+      - name: product_id
+        tests:
+          - not_null
+      - name: ordered_at
+        tests:
+          - not_null
+      - name: channel
+        tests:
+          - accepted_values:
+              values: ['pos']

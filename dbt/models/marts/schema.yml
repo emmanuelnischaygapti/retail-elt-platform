@@ -1,0 +1,99 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: "Fact table at order grain. One row per order. Primary table for revenue reporting."
+    columns:
+      - name: order_id
+        description: "Unique order identifier"
+        tests:
+          - unique
+          - not_null
+      - name: channel_name
+        description: "Sales channel: web / marketplace / pos"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['web', 'marketplace', 'pos']
+      - name: ordered_at
+        tests:
+          - not_null
+      - name: total_order_value_usd
+        tests:
+          - not_null
+
+  - name: fct_order_items
+    description: "Fact table at line-item grain. One row per (order_id, product_id). Use for product-level revenue analysis."
+    columns:
+      - name: order_item_id
+        description: "Surrogate key: MD5 hash of order_id + product_id"
+        tests:
+          - unique
+          - not_null
+      - name: order_id
+        tests:
+          - not_null
+      - name: product_id
+        tests:
+          - not_null
+      - name: channel
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['web', 'marketplace', 'pos']
+      - name: line_total_usd
+        tests:
+          - not_null
+
+  - name: dim_products
+    description: "Product dimension with lifetime revenue and sales statistics."
+    columns:
+      - name: product_id
+        description: "Product identifier (SKU for web, ASIN for marketplace, item_code for POS)"
+        tests:
+          - unique
+          - not_null
+      - name: total_revenue_usd
+        tests:
+          - not_null
+
+  - name: dim_customers
+    description: "Customer dimension with purchase history and RFM segmentation. Excludes anonymous POS transactions."
+    columns:
+      - name: customer_id
+        description: "Customer identifier — email for web, buyer_id for marketplace, loyalty_card_num for POS"
+        tests:
+          - not_null
+      - name: customer_segment
+        tests:
+          - accepted_values:
+              values: ['HIGH_VALUE', 'MID_VALUE', 'LOW_VALUE']
+
+  - name: dim_channels
+    description: "Channel dimension: one row per sales channel with metadata and aggregated performance stats."
+    columns:
+      - name: channel_id
+        description: "Channel identifier: web / marketplace / pos"
+        tests:
+          - unique
+          - not_null
+      - name: channel_type
+        tests:
+          - accepted_values:
+              values: ['Online', 'In-Store']
+
+  - name: dim_date
+    description: "Date dimension covering 2020-01-01 to 2029-12-31. Join to fact tables on ordered_at."
+    columns:
+      - name: date_id
+        description: "Integer date key in YYYYMMDD format"
+        tests:
+          - unique
+          - not_null
+      - name: full_date
+        tests:
+          - unique
+          - not_null
+      - name: is_weekend
+        tests:
+          - not_null

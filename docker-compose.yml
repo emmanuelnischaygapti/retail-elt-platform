@@ -1,0 +1,108 @@
+# docker-compose.yml
+# Runs Apache Airflow locally using the official Airflow image with LocalExecutor.
+# No Redis or Celery — single-machine setup appropriate for a learning project.
+#
+# Prerequisites:
+#   1. Create a .env file in this directory with your Snowflake credentials:
+#        SNOWFLAKE_ACCOUNT=your_account_identifier
+#        SNOWFLAKE_USER=your_username
+#        SNOWFLAKE_PASSWORD=your_password
+#        SNOWFLAKE_WAREHOUSE=COMPUTE_WH
+#        SNOWFLAKE_DATABASE=RETAIL_DB
+#        SNOWFLAKE_ROLE=TRANSFORMER
+#      (.env is gitignored — it will never be committed)
+#
+# Usage:
+#   docker-compose up airflow-init   ← first time only: creates DB + admin user
+#   docker-compose up -d             ← start all services in background
+#   open http://localhost:8080       ← username: airflow  password: airflow
+#   docker-compose down              ← stop everything
+
+version: '3.8'
+
+# Shared config block — all Airflow services inherit from this
+x-airflow-common: &airflow-common
+  image: apache/airflow:2.9.1
+  env_file:
+    - .env   # Snowflake credentials injected from here into every container
+  environment:
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+    AIRFLOW__CORE__FERNET_KEY: ''
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth'
+    # Install dbt-snowflake and the Snowflake connector inside the container at startup.
+    # In production you'd bake these into a custom Docker image instead.
+    _PIP_ADDITIONAL_REQUIREMENTS: "dbt-snowflake snowflake-connector-python"
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags
+    - ./airflow/logs:/opt/airflow/logs
+    - ./airflow/plugins:/opt/airflow/plugins
+    # dbt project — Airflow runs dbt CLI commands against this
+    - ./dbt:/opt/airflow/dbt
+    # Generator + ingestion scripts — DAG tasks call these directly
+    - ./generator:/opt/airflow/generator
+    - ./ingestion:/opt/airflow/ingestion
+    # Generated source files — shared between generator task and ingestion task
+    - ./data:/opt/airflow/data
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  # --- Metadata database (Airflow internal state) -----------------------
+  postgres:
+    image: postgres:13
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 5s
+      retries: 5
+
+  # --- Airflow web UI ---------------------------------------------------
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports:
+      - "8081:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    restart: always
+
+  # --- Airflow scheduler (triggers DAG runs on schedule) ----------------
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    restart: always
+
+  # --- One-time init container (run once, then it exits) ----------------
+  # Initialises the Airflow metadata DB and creates the admin user.
+  # The _AIRFLOW_DB_UPGRADE and _AIRFLOW_WWW_USER_CREATE env vars are
+  # processed by the official Airflow entrypoint before `command` runs.
+  airflow-init:
+    <<: *airflow-common
+    command: version
+    environment:
+      # Inherit common environment by re-specifying the keys we need
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__CORE__FERNET_KEY: ''
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      _PIP_ADDITIONAL_REQUIREMENTS: "dbt-snowflake snowflake-connector-python"
+      # These trigger DB initialisation and admin user creation
+      _AIRFLOW_DB_UPGRADE: 'true'
+      _AIRFLOW_WWW_USER_CREATE: 'true'
+      _AIRFLOW_WWW_USER_USERNAME: airflow
+      _AIRFLOW_WWW_USER_PASSWORD: airflow
+
+volumes:
+  postgres-db-volume:
